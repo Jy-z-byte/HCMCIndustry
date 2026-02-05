@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>HCMC Industrial | Network & Gravity Flow</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
+    <script src="https://unpkg.com/deck.gl@8.9.33/dist.min.js"></script>
+    <script src="https://unpkg.com/scrollama"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: #0f0c29;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        #map {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            z-index: 0;
+        }
+
+        #header {
+            position: absolute;
+            top: 30px;
+            left: 5%;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        #header h1 {
+            font-size: 2.2rem;
+            margin: 0;
+            background: linear-gradient(90deg, #d946ef, #00f2ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #story {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            pointer-events: none;
+            padding-top: 50vh;
+            padding-bottom: 50vh;
+        }
+
+        .step {
+            margin-left: 5%;
+            margin-bottom: 80vh;
+            width: 28%;
+            min-width: 340px;
+            background: rgba(15, 12, 41, 0.85);
+            border: 1px solid rgba(168, 85, 247, 0.2);
+            border-left: 4px solid #4c1d95;
+            padding: 25px;
+            border-radius: 12px;
+            opacity: 0.2;
+            transition: all 0.6s ease;
+            pointer-events: auto;
+            backdrop-filter: blur(12px);
+        }
+
+        .step.active {
+            opacity: 1;
+            border-left-color: #00f2ff;
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.2);
+        }
+
+        h3 {
+            margin-top: 0;
+            font-size: 1.1rem;
+            color: #00f2ff;
+            text-transform: uppercase;
+        }
+
+        p {
+            line-height: 1.6;
+            font-size: 0.9rem;
+            color: #e2e8f0;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-top: 5px;
+            font-size: 0.8rem;
+        }
+
+        .gradient-bar {
+            width: 150px;
+            height: 8px;
+            border-radius: 4px;
+            margin-right: 10px;
+            background: linear-gradient(to right, #3b0764, #00f2ff, #ffca3a, #ff595e);
+        }
+
+        .purple-bar {
+            width: 150px;
+            height: 8px;
+            border-radius: 4px;
+            margin-right: 10px;
+            background: linear-gradient(to right, #3b0764, #7e22ce, #d946ef, #f472b6);
+        }
+
+        ::-webkit-scrollbar {
+            width: 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="header">
+        <h1>HCMC Industrial Network</h1>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="story">
+        <div class="step" data-step="1">
+            <h3>2D Network Diagram</h3>
+            <p><strong>Planar Topological Connections</strong>. Lines feature fine multi-color gradients, while the base
+                hubs use purple scales to show node intensity.</p>
+            <div class="legend-item">
+                <div class="gradient-bar"></div><span>Links: Weak → Strongest</span>
+            </div>
+            <div class="legend-item">
+                <div class="purple-bar"></div><span>Nodes: Purple Intensity</span>
+            </div>
+        </div>
+
+        <div class="step" data-step="2">
+            <h3>3D Gravity Flow </h3>
+            <p><strong>3D Neon Gravity Arcs</strong>. Arcs in 3D space follow the same color logic and weight
+                distribution as the 2D network, highlighting spatial interaction volumes.</p>
+        </div>
+    </div>
+
+    <script>
+        mapboxgl.accessToken = 'pk.eyJ1IjoiamluZ3lpOCIsImEiOiJjbWt1cXV6OHcwOGp0M25yNG1saHZocnQ2In0.K9aW8VzsVXfR-iaOxVlDVg';
+
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/dark-v11',
+            center: [106.68, 10.78],
+            zoom: 12,
+            pitch: 0
+        });
+
+        const scroller = scrollama();
+        let deckLayer = null;
+        let maxStrength = 0;
+
+        function getLineGradient(t) {
+            const colors = [[59, 7, 100], [0, 242, 255], [255, 202, 58], [255, 89, 94]];
+            const stops = [0, 0.43, 0.71, 1];
+            let i = 1;
+            while (i < stops.length && t > stops[i]) i++;
+            const start = colors[i - 1], end = colors[i];
+            const ratio = (t - stops[i - 1]) / (stops[i] - stops[i - 1]);
+            return [
+                start[0] + (end[0] - start[0]) * ratio,
+                start[1] + (end[1] - start[1]) * ratio,
+                start[2] + (end[2] - start[2]) * ratio,
+                100 + t * 155
+            ];
+        }
+
+        map.on('load', () => {
+            Promise.all([
+                fetch('hcmc_hex_grid.geojson').then(res => res.json()),
+                fetch('network_nodes_attr.csv').then(res => res.text()),
+                fetch('gravity_links_map.geojson').then(res => res.json())
+            ]).then(([hexGeojson, csvText, linksGeojson]) => {
+
+                const csvData = Papa.parse(csvText, { header: true, dynamicTyping: true }).data;
+                const metricsMap = new Map();
+                csvData.forEach(row => {
+                    if (row.grid_id !== undefined) {
+                        metricsMap.set(row.grid_id, row.weighted_strength || 0);
+                        if (row.weighted_strength > maxStrength) maxStrength = row.weighted_strength;
+                    }
+                });
+                hexGeojson.features.forEach(f => {
+                    f.properties.weighted_strength = metricsMap.get(f.properties.grid_id) || 0;
+                });
+
+                map.addSource('hex-source', { type: 'geojson', data: hexGeojson });
+                map.addSource('links-source', { type: 'geojson', data: linksGeojson });
+
+                // Base Hub Layer
+                map.addLayer({ id: 'hex-fill', type: 'fill', source: 'hex-source', paint: { 'fill-color': '#7e22ce', 'fill-opacity': 0 } });
+
+                // 2D Network Layer
+                const logExp = ['log10', ['+', ['*', ['get', 'weight'], 1000], 1]];
+                map.addLayer({
+                    id: 'gravity-links-2d', type: 'line', source: 'links-source', paint: {
+                        'line-color': ['interpolate', ['linear'], logExp,
+                            0, '#3b0764', 1.5, '#00f2ff', 2.5, '#ffca3a', 3.5, '#ff595e'
+                        ],
+                        'line-width': ['interpolate', ['linear'], logExp, 0, 0.1, 3.5, 1.0],
+                        'line-opacity': 0
+                    }
+                });
+
+                // 3D Arc Layer
+                const arcData = linksGeojson.features.map(f => {
+                    const logStrength = Math.log10(f.properties.weight * 1000 + 1) / 3.5;
+                    return {
+                        source: f.geometry.coordinates[0], target: f.geometry.coordinates[1],
+                        strength: Math.max(0, Math.min(1, logStrength))
+                    };
+                });
+                const MapboxLayer = deck.MapboxLayer || window.MapboxLayer;
+                deckLayer = new MapboxLayer({
+                    id: 'deck-arc-flow', type: deck.ArcLayer, data: arcData,
+                    getSourcePosition: d => d.source, getTargetPosition: d => d.target,
+                    getHeight: 2.5, getWidth: d => 0.1 + d.strength * 2.5,
+                    getSourceColor: d => getLineGradient(d.strength),
+                    getTargetColor: d => getLineGradient(d.strength),
+                    visible: false
+                });
+                map.addLayer(deckLayer);
+
+                initScroller();
+            });
+        });
+
+        function initScroller() {
+            scroller.setup({ step: '.step', offset: 0.6 }).onStepEnter(response => {
+                const step = response.element.dataset.step;
+
+                // Reset logic
+                map.setPaintProperty('hex-fill', 'fill-opacity', 0);
+                map.setPaintProperty('gravity-links-2d', 'line-opacity', 0);
+                if (deckLayer) deckLayer.setProps({ visible: false });
+
+                document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+                response.element.classList.add('active');
+
+                const purpleStrengthColor = [
+                    'interpolate', ['linear'], ['get', 'weighted_strength'],
+                    0, 'rgba(76, 29, 149, 0.1)',
+                    maxStrength * 0.2, '#7e22ce',
+                    maxStrength * 0.6, '#d946ef',
+                    maxStrength * 1.0, '#f472b6'
+                ];
+
+                if (step === '1') {
+                    map.flyTo({ pitch: 0, zoom: 11, duration: 2000 });
+                    map.setPaintProperty('hex-fill', 'fill-opacity', 0.75);
+                    map.setPaintProperty('hex-fill', 'fill-color', purpleStrengthColor);
+                    map.setPaintProperty('gravity-links-2d', 'line-opacity', 0.8);
+                } else if (step === '2') {
+                    map.flyTo({ pitch: 55, bearing: -15, zoom: 11.2, duration: 2000 });
+                    map.setPaintProperty('hex-fill', 'fill-opacity', 0.65);
+                    map.setPaintProperty('hex-fill', 'fill-color', purpleStrengthColor);
+                    if (deckLayer) {
+                        deckLayer.setProps({ visible: true });
+                        map.triggerRepaint();
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HCMC Industrial Area Map (Mapbox)</title>
+
+    <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
+    <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Space+Grotesk:wght@500;700&display=swap');
+
+        :root {
+            --primary-purple: #7C3AED;
+            --deep-bg: #0B0E14;
+            --glass-bg: rgba(11, 14, 20, 0.85);
+            --border-purple: rgba(124, 58, 237, 0.3);
+            --text-main: #E2E8F0;
+            --text-muted: #94A3B8;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--deep-bg);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+        }
+
+        /* Control Panel */
+        .info-panel {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            z-index: 10;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 24px;
+            border-radius: 24px;
+            border: 1px solid var(--border-purple);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            width: 300px;
+            color: var(--text-main);
+        }
+
+        .info-panel h3 {
+            margin-top: 0;
+            color: #fff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 20px;
+            letter-spacing: -0.5px;
+            border-bottom: 1px solid var(--border-purple);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-purple);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+
+        option {
+            background: #1a1a1a;
+            color: #fff;
+        }
+
+        /* Legend */
+        .legend-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .legend-row i {
+            width: 14px;
+            height: 14px;
+            margin-right: 12px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        /* Tooltip (Popup) Styling */
+        .mapboxgl-popup-content {
+            background: var(--glass-bg) !important;
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border-purple);
+            border-radius: 16px !important;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            color: var(--text-main) !important;
+            padding: 15px !important;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            max-width: 300px;
+        }
+
+        .mapboxgl-popup-tip {
+            border-top-color: var(--border-purple) !important;
+        }
+
+        .mapboxgl-popup-close-button {
+            color: white;
+        }
+
+        .tooltip-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            color: var(--primary-purple);
+            font-size: 16px;
+            margin-bottom: 8px;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="info-panel">
+        <h3>Industrial Land</h3>
+
+        <label for="attribute-select">Select Heatmap Attribute:</label>
+        <select id="attribute-select">
+            <option value="default">Default View with Location Only</option>
+            <option value="focus_areaha">Area Size (ha)</option>
+            <option value="focus_rentareaha">Rentable Area (ha)</option>
+            <option value="focus_numenter">Number of Enterprises</option>
+            <option value="focus_occupancyrate">Occupancy Rate (%)</option>
+            <option value="focus_lease">Lease Term</option>
+            <option value="focus_outputvalue">Output Value</option>
+            <option value="focus_water production cost (USD/m3)">Water Cost (USD/m³)</option>
+            <option value="focus_Infrastructure maintenance fee (USD/m2/year)">Infra. Maintenance Fee (USD/m²/yr)
+            </option>
+            <option value="focus_Sewage treatment fee (USD/m3)">Sewage Fee (USD/m³)</option>
+            <option value="focus_land rental price (USD/m2/year)">Land Rental Price (USD/m²/yr)</option>
+            <option value="focus_Factory/warehouse rental price (USD/m2/year)">Factory/Warehouse Rental (USD/m²/yr)
+            </option>
+        </select>
+
+        <div id="legend"></div>
+
+        <div
+            style="margin-top:15px; font-size:11px; color:#999; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 5px;">
+            * <b>Deep Indigo (Thick Border)</b>: Has Website URL.<br />
+            * Grey indicates missing data.
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <script>
+        // 1. Initialize Mapbox
+        mapboxgl.accessToken = 'pk.eyJ1IjoiamluZ3lpOCIsImEiOiJjbWt1cXV6OHcwOGp0M25yNG1saHZocnQ2In0.K9aW8VzsVXfR-iaOxVlDVg';
+
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/dark-v11',
+            center: [106.660172, 10.762622],
+            zoom: 10
+        });
+
+        // Colors matching Leaflet Version
+        const heatColors = ['#f3e5f5', '#e1bee7', '#ce93d8', '#ba68c8', '#ab47bc', '#8e24aa', '#6a1b9a', '#4a148c'];
+        const colorURL = '#311b92';
+        const colorNormal = '#d1c4e9';
+        const colorMissing = '#cfd8dc';
+
+        let geojsonData = null;
+        let currentAttribute = 'default';
+
+        // Helper: Parse Number
+        function parseValue(val) {
+            if (val === null || val === undefined || val === "") return null;
+            if (typeof val === 'number') return val;
+            if (typeof val === 'string' && val.includes('-')) {
+                const parts = val.split('-').map(parseFloat);
+                if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+                    return (parts[0] + parts[1]) / 2;
+                }
+            }
+            const parsed = parseFloat(val);
+            return isNaN(parsed) ? null : parsed;
+        }
+
+        // Helper: Format Key
+        function formatKey(key) {
+            let label = key.replace('focus_', '').replace(/_/g, ' ');
+            label = label.charAt(0).toUpperCase() + label.slice(1);
+            return label.replace("Usd", "USD").replace("M2", "m²").replace("M3", "m³");
+        }
+
+        map.on('load', () => {
+            Promise.all([
+                fetch('industryarea.geojson').then(r => r.json()),
+                fetch('industryareaeng.csv').then(r => r.text())
+            ]).then(([geoData, csvText]) => {
+
+                // 1. Parse CSV
+                const parseResult = Papa.parse(csvText, {
+                    header: true,
+                    skipEmptyLines: true,
+                    dynamicTyping: true,
+                    transformHeader: header => header.trim()
+                });
+
+                const csvDataDict = {};
+                parseResult.data.forEach(row => {
+                    if (row.osm_id) csvDataDict[String(row.osm_id).trim()] = row;
+                });
+
+                // 2. Merge Data
+                geoData.features.forEach(feature => {
+                    const geoId = String(feature.properties.osm_id).trim();
+                    if (csvDataDict[geoId]) {
+                        feature.properties = { ...feature.properties, ...csvDataDict[geoId] };
+                    }
+                    // Standardization for filtering
+                    // Add a 'has_url' flag for convenience in Mapbox expressions
+                    const url = feature.properties.URL;
+                    feature.properties._has_url = (url && String(url).trim().length > 0 && String(url).toLowerCase() !== 'null') ? true : false;
+                    feature.properties._is_focus = !!feature.properties.focus_name;
+
+                    // Pre-convert numeric fields to ensure styling works
+                    const attrKeys = [
+                        'focus_areaha', 'focus_rentareaha', 'focus_numenter', 'focus_occupancyrate',
+                        'focus_lease', 'focus_outputvalue',
+                        'focus_water production cost (USD/m3)',
+                        'focus_Infrastructure maintenance fee (USD/m2/year)',
+                        'focus_Sewage treatment fee (USD/m3)',
+                        'focus_land rental price (USD/m2/year)',
+                        'focus_Factory/warehouse rental price (USD/m2/year)'
+                    ];
+                    attrKeys.forEach(k => {
+                        feature.properties[k] = parseValue(feature.properties[k]);
+                    });
+                });
+
+                geojsonData = geoData;
+
+                map.addSource('industry-areas', {
+                    type: 'geojson',
+                    data: geojsonData
+                });
+
+                // --- LAYERS ---
+
+                // 1. Fill Layer
+                map.addLayer({
+                    id: 'industry-fill',
+                    type: 'fill',
+                    source: 'industry-areas',
+                    paint: {
+                        'fill-color': [
+                            'case',
+                            ['to-boolean', ['get', '_has_url']], colorURL, // URL Priority
+                            ['!', ['to-boolean', ['get', '_is_focus']]], colorNormal, // Non-focus
+                            ['==', 'default', currentAttribute], '#7b1fa2', // Default Focus
+                            '#7b1fa2' // Fallback (will be updated dynamically)
+                        ],
+                        'fill-opacity': [
+                            'case',
+                            ['to-boolean', ['get', '_has_url']], 0.9,
+                            ['!', ['to-boolean', ['get', '_is_focus']]], 0.4,
+                            0.8
+                        ]
+                    }
+                });
+
+                // 2. Stroke Layer
+                map.addLayer({
+                    id: 'industry-stroke',
+                    type: 'line',
+                    source: 'industry-areas',
+                    paint: {
+                        'line-color': [
+                            'case',
+                            ['to-boolean', ['get', '_has_url']], '#000000',
+                            ['!', ['to-boolean', ['get', '_is_focus']]], '#b39ddb',
+                            '#4a148c'
+                        ],
+                        'line-width': [
+                            'case',
+                            ['to-boolean', ['get', '_has_url']], 2,
+                            1
+                        ],
+                        'line-dasharray': [
+                            'case',
+                            ['to-boolean', ['get', '_has_url']], ['literal', []], // Solid
+                            ['!', ['to-boolean', ['get', '_is_focus']]], ['literal', [2, 2]], // Dashed
+                            ['literal', []]
+                        ]
+                    }
+                });
+
+                updateLegend('default');
+                setupInteractions();
+
+            });
+        });
+
+        // --- DYNAMIC STYLING ---
+        function updateStyle(attribute) {
+            currentAttribute = attribute;
+            updateLegend(attribute);
+
+            if (attribute === 'default') {
+                map.setPaintProperty('industry-fill', 'fill-color', [
+                    'case',
+                    ['to-boolean', ['get', '_has_url']], colorURL,
+                    ['!', ['to-boolean', ['get', '_is_focus']]], colorNormal,
+                    '#7b1fa2'
+                ]);
+                return;
+            }
+
+            // Calculate min/max for the attribute
+            let min = Infinity, max = -Infinity;
+            // Iterate features to find range (ignoring nulls)
+            // Note: In a real large dataset this should be precomputed, but here it's fine
+            geojsonData.features.forEach(f => {
+                if (f.properties._is_focus) {
+                    const v = f.properties[attribute];
+                    if (v !== null && v !== undefined) {
+                        if (v < min) min = v;
+                        if (v > max) max = v;
+                    }
+                }
+            });
+
+            if (min === Infinity) {
+                // No valid data for this attribute
+                map.setPaintProperty('industry-fill', 'fill-color', colorMissing);
+                return;
+            }
+
+            // Create Color Ramp Expression
+            // Linear interpolation
+            map.setPaintProperty('industry-fill', 'fill-color', [
+                'case',
+                ['to-boolean', ['get', '_has_url']], colorURL, // Keep URL highlight priority? Or disable for heatmap?
+                // User request implied heatmaps replace default view.
+                // Let's keep URL override or blend it? 
+                // Leaflet version: URL *always* got deep purple. 
+                // But that breaks heatmap logic. 
+                // Let's follow logic: Heatmap should show value. 
+                // URL can be shown via border.
+                // REVISION: Leaflet code said: IF hasUrl -> return colorURL. So URL hides heatmap.
+                // Let's stick to that for consistency, or maybe relax it?
+                // Actually, let's allow heatmap to override fill, but keep URL border.
+
+                ['!', ['to-boolean', ['get', '_is_focus']]], colorNormal,
+                ['==', ['get', attribute], null], colorMissing,
+
+                [
+                    'interpolate', ['linear'], ['get', attribute],
+                    min, heatColors[0],
+                    max, heatColors[7]
+                ]
+            ]);
+        }
+
+        document.getElementById('attribute-select').addEventListener('change', (e) => {
+            updateStyle(e.target.value);
+        });
+
+        // --- LEGEND ---
+        function updateLegend(attr) {
+            const legendDiv = document.getElementById('legend');
+            let html = '';
+
+            html += `<div class="legend-row"><i style="background:${colorURL}; border:2px solid #000; box-sizing:border-box"></i> <b>Key (With Website)</b></div>`;
+
+            if (attr === 'default') {
+                html += `
+                    <div class="legend-row"><i style="background:#7b1fa2"></i> Industrial Parks</div>
+                    <div class="legend-row"><i style="background:${colorNormal}; opacity:0.4; border:1px dashed #fff"></i> Other Land Use</div>
+                `;
+            } else {
+                // We need min/max again for legend
+                let min = Infinity, max = -Infinity;
+                if (geojsonData) {
+                    geojsonData.features.forEach(f => {
+                        if (f.properties._is_focus) {
+                            const v = f.properties[attr];
+                            if (v !== null && v !== undefined) { if (v < min) min = v; if (v > max) max = v; }
+                        }
+                    });
+                }
+
+                if (min !== Infinity) {
+                    html += `<div style="margin:8px 0 5px 0; font-weight:bold; color:var(--primary-purple)">${formatKey(attr)}</div>`;
+                    html += `<div class="legend-row"><i style="background:${heatColors[7]}"></i> High: ${max.toLocaleString()}</div>`;
+                    html += `<div class="legend-row"><i style="background:${heatColors[4]}"></i> Med: ${((max + min) / 2).toLocaleString()}</div>`;
+                    html += `<div class="legend-row"><i style="background:${heatColors[0]}"></i> Low: ${min.toLocaleString()}</div>`;
+                    html += `<div class="legend-row"><i style="background:${colorMissing}; opacity:0.5"></i> No Data</div>`;
+                }
+            }
+            legendDiv.innerHTML = html;
+        }
+
+        // --- POPUP ---
+        function setupInteractions() {
+            // Hover effect on Stroke
+            map.on('mousemove', 'industry-fill', (e) => {
+                map.getCanvas().style.cursor = 'pointer';
+                if (e.features.length > 0) {
+                    // Highlight border
+                    // We can use a separate highlight layer or just reliance on click
+                    // Mapbox doesn't do "setStyle" on feature easily without reactive source data
+                    // For now cursor pointer is enough feedback
+                }
+            });
+
+            map.on('mouseleave', 'industry-fill', () => {
+                map.getCanvas().style.cursor = '';
+            });
+
+            // Click Popup
+            map.on('click', 'industry-fill', (e) => {
+                if (!e.features.length) return;
+
+                const f = e.features[0];
+                const p = f.properties;
+
+                if (!p._is_focus && !p._has_url) return; // Ignore non-interactive
+
+                const title = p.name_eng || p.name || p.focus_name || "Unknown";
+
+                let content = `<span class="tooltip-title">${title}</span>`;
+                content += '<div style="margin-top:8px; line-height:1.5;">';
+
+                if (p._has_url) {
+                    content += `<div style="margin-bottom:5px; padding:4px; background:rgba(124, 58, 237, 0.1); border-radius:3px; border:1px solid #7C3AED;">
+                        <a href="${p.URL}" target="_blank" style="color:#D946EF; font-weight:bold; text-decoration:none;">★ Visit Website ↗</a>
+                    </div>`;
+                }
+
+                const fieldsToShow = [
+                    'focus_areaha', 'focus_rentareaha', 'focus_numenter', 'focus_occupancyrate',
+                    'focus_lease', 'focus_note', 'focus_outputvalue',
+                    'focus_water production cost (USD/m3)',
+                    'focus_Infrastructure maintenance fee (USD/m2/year)',
+                    'focus_Sewage treatment fee (USD/m3)',
+                    'focus_land rental price (USD/m2/year)',
+                    'focus_Factory/warehouse rental price (USD/m2/year)'
+                ];
+
+                fieldsToShow.forEach(key => {
+                    if (p[key] !== null && p[key] !== undefined && String(p[key]).trim() !== "" && String(p[key]) !== "null") {
+                        content += `<b>${formatKey(key)}:</b> ${p[key]}<br/>`;
+                    }
+                });
+
+                content += '</div>';
+
+                new mapboxgl.Popup()
+                    .setLngLat(e.lngLat)
+                    .setHTML(content)
+                    .addTo(map);
+            });
+        }
+
+    </script>
+</body>
+
+</html>

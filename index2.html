@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HCMC Industrial Area Map</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        /* 引入与报告一致的字体 */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Space+Grotesk:wght@500;700&display=swap');
+
+:root {
+    --primary-purple: #7C3AED;
+    --deep-bg: #0B0E14;
+    --glass-bg: rgba(11, 14, 20, 0.85);
+    --border-purple: rgba(124, 58, 237, 0.3);
+    --text-main: #E2E8F0;
+    --text-muted: #94A3B8;
+}
+
+body { 
+    margin: 0; 
+    padding: 0; 
+    background-color: var(--deep-bg);
+    font-family: 'Plus Jakarta Sans', sans-serif; 
+}
+
+#map { 
+    height: 100vh; 
+    width: 100%; 
+    background: var(--deep-bg); 
+}
+
+/* 核心技巧：使用 CSS 滤镜将亮色地图底图强制转为深色科技感底图 */
+.leaflet-tile-container {
+    filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+/* 玻璃拟态控制面板 */
+.info-panel {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    z-index: 1000;
+    background: var(--glass-bg) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    padding: 24px;
+    border-radius: 24px !important;
+    border: 1px solid var(--border-purple) !important;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4) !important;
+    width: 300px;
+    color: var(--text-main);
+}
+
+.info-panel h3 { 
+    margin-top: 0; 
+    color: #fff !important; 
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 20px; 
+    letter-spacing: -0.5px;
+    border-bottom: 1px solid var(--border-purple) !important; 
+    padding-bottom: 15px; 
+    margin-bottom: 20px;
+}
+
+label { 
+    font-size: 11px; 
+    font-weight: 700; 
+    color: var(--text-muted); 
+    text-transform: uppercase; 
+    letter-spacing: 1px; 
+    margin-bottom: 8px; 
+}
+
+select {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 20px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-purple);
+    border-radius: 12px;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+}
+
+/* 玻璃拟态工具提示 (Tooltip) */
+.custom-tooltip {
+    background: var(--glass-bg) !important;
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border-purple) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important;
+    color: var(--text-main) !important;
+    padding: 15px !important;
+}
+
+.tooltip-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    color: var(--primary-purple);
+    font-size: 16px;
+    margin-bottom: 8px;
+    display: block;
+}
+
+/* 图例美化 */
+.legend { line-height: 24px; color: var(--text-muted); font-size: 13px; }
+.legend i {
+    width: 14px; height: 14px; float: left; margin-right: 12px;
+    margin-top: 5px; border-radius: 4px;
+}
+
+/* 隐藏 Leaflet 默认的标志，让界面更清爽 */
+.leaflet-control-attribution { background: none !important; color: #444 !important; }
+.leaflet-bar { border: none !important; box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important; }
+.leaflet-bar a { background-color: var(--glass-bg) !important; color: white !important; border-bottom: 1px solid var(--border-purple) !important; }
+    </style>
+</head>
+<body>
+
+    <div class="info-panel">
+        <h3>Industrial Land Visualizer</h3>
+        
+        <label for="attribute-select">Select Heatmap Attribute:</label>
+        <select id="attribute-select">
+            <option value="default">-- Default View (Location Only) --</option>
+            <option value="focus_areaha">Area Size (ha)</option>
+            <option value="focus_rentareaha">Rentable Area (ha)</option>
+            <option value="focus_numenter">Number of Enterprises</option>
+            <option value="focus_occupancyrate">Occupancy Rate (%)</option>
+            <option value="focus_lease">Lease Term</option>
+            <option value="focus_outputvalue">Output Value</option>
+            <option value="focus_water production cost (USD/m3)">Water Cost (USD/m³)</option>
+            <option value="focus_Infrastructure maintenance fee (USD/m2/year)">Infra. Maintenance Fee (USD/m²/yr)</option>
+            <option value="focus_Sewage treatment fee (USD/m3)">Sewage Fee (USD/m³)</option>
+            <option value="focus_land rental price (USD/m2/year)">Land Rental Price (USD/m²/yr)</option>
+            <option value="focus_Factory/warehouse rental price (USD/m2/year)">Factory/Warehouse Rental (USD/m²/yr)</option>
+            </select>
+
+        <div id="legend" class="legend"></div>
+        
+        <div style="margin-top:15px; font-size:11px; color:#999; border-top: 1px solid #eee; padding-top: 5px;">
+            * <b>Deep Indigo (Black Border)</b>: Has Website URL.<br/>
+            * Grey indicates missing data.
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+
+    <script>
+        // 1. Initialize Map
+        const map = L.map('map').setView([10.762622, 106.660172], 10);
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        // --- Global Variables ---
+        let geojsonData = null;
+        let geojsonLayer = null;
+        let currentAttribute = 'default';
+
+        // --- Colors ---
+        const heatColors = ['#f3e5f5', '#e1bee7', '#ce93d8', '#ba68c8', '#ab47bc', '#8e24aa', '#6a1b9a', '#4a148c'];
+        const colorURL = '#311b92';    // Deep Indigo for URL
+        const colorNormal = '#d1c4e9'; // Light Purple for non-focus
+        const colorMissing = '#cfd8dc'; // Grey
+
+        // --- Data Loading ---
+        Promise.all([
+            fetch('industryarea.geojson').then(r => r.json()),
+            fetch('industryareaeng.csv').then(r => r.text())
+        ]).then(([geoData, csvText]) => {
+            
+            // 1. Parse CSV with trim to avoid whitespace issues
+            const parseResult = Papa.parse(csvText, {
+                header: true,
+                skipEmptyLines: true,
+                dynamicTyping: true, // Converts numbers automatically
+                transformHeader: header => header.trim() // Clean headers
+            });
+            
+            // 2. Build Lookup Dictionary (osm_id -> row)
+            const csvDataDict = {};
+            parseResult.data.forEach(row => {
+                if(row.osm_id) {
+                    // Force string comparison key
+                    csvDataDict[String(row.osm_id).trim()] = row;
+                }
+            });
+
+            // 3. MERGE: Force CSV data onto GeoJSON
+            geoData.features.forEach(feature => {
+                const geoId = String(feature.properties.osm_id).trim();
+                
+                if (csvDataDict[geoId]) {
+                    // Completely overwrite properties with CSV data
+                    // We keep original properties temporarily but CSV takes precedence
+                    feature.properties = { 
+                        ...feature.properties, 
+                        ...csvDataDict[geoId] 
+                    };
+                }
+            });
+
+            geojsonData = geoData;
+            initLayer();
+            updateLegend('default');
+
+        }).catch(err => {
+            console.error(err);
+            alert("Error loading data!\nEnsure 'industryarea.geojson' and 'industryarea.csv' exist.\n" + err);
+        });
+
+        // --- Helper Functions ---
+        function parseValue(val) {
+            if (val === null || val === undefined || val === "") return null;
+            if (typeof val === 'number') return val;
+            if (typeof val === 'string' && val.includes('-')) {
+                const parts = val.split('-').map(parseFloat);
+                if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+                    return (parts[0] + parts[1]) / 2;
+                }
+            }
+            const parsed = parseFloat(val);
+            return isNaN(parsed) ? null : parsed;
+        }
+
+        function getMinMax(attribute) {
+            let min = Infinity, max = -Infinity;
+            geojsonData.features.forEach(f => {
+                if(f.properties.focus_name) {
+                    const v = parseValue(f.properties[attribute]);
+                    if (v !== null) {
+                        if (v < min) min = v;
+                        if (v > max) max = v;
+                    }
+                }
+            });
+            return { min, max };
+        }
+
+        // --- Styling Logic ---
+        function style(feature) {
+            const props = feature.properties;
+            
+            const baseStyle = {
+                weight: 1,
+                color: 'white',
+                dashArray: '3',
+                fillOpacity: 0.8
+            };
+
+            // PRIORITY 1: Check for URL (Deepest Purple Highlight)
+            // Robust check: exists, is string, not empty, not "null" text
+            let hasUrl = false;
+            if (props.URL) {
+                const urlStr = String(props.URL).trim();
+                if (urlStr.length > 0 && urlStr.toLowerCase() !== 'null') {
+                    hasUrl = true;
+                }
+            }
+
+            if (hasUrl) {
+                 return {
+                    ...baseStyle,
+                    fillColor: colorURL, // #311b92
+                    fillOpacity: 0.9,
+                    color: '#000000',    // Solid Black Border
+                    weight: 2,           // Thicker border
+                    dashArray: ''
+                };
+            }
+
+            // PRIORITY 2: Non-focus areas (Light Purple)
+            if (!props.focus_name) {
+                return { ...baseStyle, fillColor: colorNormal, fillOpacity: 0.4, color: '#b39ddb' };
+            }
+
+            // PRIORITY 3: Default view (Standard Purple)
+            if (currentAttribute === 'default') {
+                return { ...baseStyle, fillColor: '#7b1fa2', color: '#4a148c', dashArray: '' };
+            }
+
+            // PRIORITY 4: Attribute Heatmap
+            const val = parseValue(props[currentAttribute]);
+            
+            if (val === null) {
+                return { ...baseStyle, fillColor: colorMissing, fillOpacity: 0.5 };
+            }
+
+            const { min, max } = getMinMax(currentAttribute);
+            const range = max - min;
+            const ratio = range === 0 ? 0.5 : (val - min) / range;
+            const colorIndex = Math.floor(ratio * (heatColors.length - 1));
+            
+            return {
+                ...baseStyle,
+                fillColor: heatColors[colorIndex],
+                color: heatColors[heatColors.length - 1],
+                dashArray: ''
+            };
+        }
+
+        // --- Interaction ---
+        function onEachFeature(feature, layer) {
+            const p = feature.properties;
+            
+            if (p.focus_name) {
+                // Title Priority: name_eng (from CSV) -> name -> focus_name
+                const title = p.name_eng || p.name || p.focus_name || "Unknown";
+                
+                let content = `<span class="tooltip-title">${title}</span>`;
+                content += '<div style="margin-top:8px; line-height:1.5;">';
+                
+                // URL Indicator
+                if (p.URL && String(p.URL).trim() !== "" && String(p.URL).toLowerCase() !== "null") {
+                    content += `<div style="margin-bottom:5px; padding:4px; background:#ede7f6; border-radius:3px; border:1px solid #d1c4e9;">
+                        <strong style="color:${colorURL}">★ Website Available</strong>
+                    </div>`;
+                }
+
+                // Field Display List
+                const fieldsToShow = [
+                    'focus_areaha', 'focus_rentareaha', 'focus_numenter', 'focus_occupancyrate',
+                    'focus_lease', 'focus_note', 'focus_outputvalue', 
+                    'focus_water production cost (USD/m3)', 
+                    'focus_Infrastructure maintenance fee (USD/m2/year)',
+                    'focus_Sewage treatment fee (USD/m3)',
+                    'focus_land rental price (USD/m2/year)',
+                    'focus_Factory/warehouse rental price (USD/m2/year)'
+                ];
+
+                fieldsToShow.forEach(key => {
+                    // Strict check to not show null/undefined
+                    if (p[key] !== null && p[key] !== undefined && String(p[key]).trim() !== "") {
+                        let label = key.replace('focus_', '').replace(/_/g, ' ');
+                        label = label.charAt(0).toUpperCase() + label.slice(1);
+                        // Unit formatting
+                        label = label.replace("Usd", "USD").replace("M2", "m²").replace("M3", "m³");
+                        
+                        content += `<b>${label}:</b> ${p[key]}<br/>`;
+                    }
+                });
+                
+                content += '</div>';
+
+                layer.bindTooltip(content, {
+                    className: 'custom-tooltip',
+                    direction: 'auto',
+                    sticky: true,
+                    opacity: 1
+                });
+
+                layer.on({
+                    mouseover: function(e) {
+                        const l = e.target;
+                        // Keep black border if it has URL, else yellow
+                        const hasUrl = p.URL && String(p.URL).trim() !== "";
+                        l.setStyle({ 
+                            weight: 3, 
+                            color: hasUrl ? '#000' : '#ffeb3b', 
+                            fillOpacity: 1 
+                        });
+                        l.bringToFront();
+                    },
+                    mouseout: function(e) {
+                        geojsonLayer.resetStyle(e.target);
+                    },
+                    click: function(e) {
+                        if (p.URL && String(p.URL).trim() !== "") {
+                            window.open(p.URL, '_blank');
+                        }
+                    }
+                });
+            }
+        }
+
+        function initLayer() {
+            if (geojsonLayer) map.removeLayer(geojsonLayer);
+            geojsonLayer = L.geoJson(geojsonData, {
+                style: style,
+                onEachFeature: onEachFeature
+            }).addTo(map);
+        }
+
+        document.getElementById('attribute-select').addEventListener('change', function(e) {
+            currentAttribute = e.target.value;
+            if (geojsonData) {
+                geojsonLayer.setStyle(style);
+                updateLegend(currentAttribute);
+            }
+        });
+
+        function updateLegend(attr) {
+            const legendDiv = document.getElementById('legend');
+            let html = '';
+
+            html += `<div class="legend-row"><i style="background:${colorURL}; border:2px solid #000"></i> <b>Key Potential Area</b></div>`;
+            
+            if (attr === 'default') {
+                html += `
+                    <div class="legend-row"><i style="background:#7b1fa2"></i> Industrial Parks</div>
+                    <div class="legend-row"><i style="background:${colorNormal}; opacity:0.4"></i> Other Industrial Land Use</div>
+                `;
+            } else {
+                const { min, max } = getMinMax(attr);
+                if (min !== Infinity) {
+                    html += `<div style="margin:8px 0 5px 0; font-weight:bold; font-size:12px;">${attr.replace('focus_', '').replace(/_/g,' ')}</div>`;
+                    html += `<div class="legend-row"><i style="background:${heatColors[7]}"></i> High: ${max}</div>`;
+                    html += `<div class="legend-row"><i style="background:${heatColors[4]}"></i> Med: ${((max+min)/2).toFixed(2)}</div>`;
+                    html += `<div class="legend-row"><i style="background:${heatColors[0]}"></i> Low: ${min}</div>`;
+                    html += `<div class="legend-row"><i style="background:${colorMissing}; opacity:0.5"></i> No Data</div>`;
+                }
+            }
+            
+            legendDiv.innerHTML = html;
+        }
+    </script>
+</body>
+</html>

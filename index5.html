@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>HCMC Industrial Clusters | Dynamic Colors</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #0b091e;
+            font-family: 'Inter', sans-serif;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+        }
+
+        .panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(15, 12, 41, 0.9);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 260px;
+            border: 1px solid rgba(0, 242, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        h2 {
+            margin: 0 0 10px 0;
+            font-size: 1.1rem;
+            color: #00f2ff;
+            text-transform: uppercase;
+        }
+
+        p {
+            font-size: 0.85rem;
+            color: #a78bfa;
+            margin-bottom: 10px;
+        }
+
+        #legend {
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            border-top: 1px solid #333;
+            padding-top: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .swatch {
+            width: 10px;
+            height: 10px;
+            margin-right: 8px;
+            border-radius: 2px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #444;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="panel">
+        <h2>Louvain Clusters</h2>
+        <p id="status">...</p>
+        <div id="legend"></div>
+    </div>
+
+    <div id="map"></div>
+
+    <script>
+        mapboxgl.accessToken = 'pk.eyJ1IjoiamluZ3lpOCIsImEiOiJjbWt1cXV6OHcwOGp0M25yNG1saHZocnQ2In0.K9aW8VzsVXfR-iaOxVlDVg';
+
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/dark-v11',
+            center: [106.68, 10.78],
+            zoom: 10,
+            antialias: true
+        });
+
+        // 辅助函数：生成随机且明亮的 HSL 颜色
+        function getRandomColor() {
+            const h = Math.floor(Math.random() * 360);
+            const s = 60 + Math.random() * 30; // 60-90% 饱和度
+            const l = 50 + Math.random() * 20; // 50-70% 亮度
+            return `hsl(${h}, ${s}%, ${l}%)`;
+        }
+
+        map.on('load', () => {
+            Promise.all([
+                fetch('hcmc_hex_grid.geojson').then(res => res.json()),
+                fetch('nodes_with_communities.csv').then(res => res.text())
+            ]).then(([geojson, csvText]) => {
+
+                // 1. 解析 CSV
+                const csvData = Papa.parse(csvText, { header: true, dynamicTyping: true }).data;
+
+                // 2. 统计所有唯一的社区 ID 并分配颜色
+                const communityMap = new Map();
+                const colorMapping = {};
+                const uniqueCommunities = new Set();
+
+                csvData.forEach(row => {
+                    if (row.grid_id !== undefined && row.community !== undefined) {
+                        communityMap.set(row.grid_id, row.community);
+                        uniqueCommunities.add(row.community);
+                    }
+                });
+
+                // 为每个社区 ID 生成一个持久的随机颜色
+                const sortedCommunities = Array.from(uniqueCommunities).sort((a, b) => a - b);
+                const matchExpression = ['match', ['get', 'community']];
+
+                sortedCommunities.forEach(id => {
+                    const color = getRandomColor();
+                    colorMapping[id] = color;
+                    matchExpression.push(id, color);
+                });
+                matchExpression.push('#64748b'); // 默认灰色
+
+                // 3. 将数据合并入 GeoJSON
+                geojson.features.forEach(f => {
+                    const id = f.properties.grid_id;
+                    f.properties.community = communityMap.has(id) ? communityMap.get(id) : -1;
+                });
+
+                // 4. 加载数据与渲染
+                map.addSource('louvain-source', { type: 'geojson', data: geojson });
+
+                map.addLayer({
+                    id: 'cluster-layer',
+                    type: 'fill',
+                    source: 'louvain-source',
+                    paint: {
+                        'fill-color': matchExpression,
+                        'fill-opacity': 0.75,
+                        'fill-outline-color': 'rgba(255,255,255,0.1)'
+                    }
+                });
+
+                // 5. 更新 UI
+                document.getElementById('status').innerText = ` ${sortedCommunities.length} communities identified`;
+                updateLegend(sortedCommunities, colorMapping);
+            });
+        });
+
+        function updateLegend(ids, colorMap) {
+            const legend = document.getElementById('legend');
+            ids.forEach(id => {
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                item.innerHTML = `<div class="swatch" style="background:${colorMap[id]}"></div><span>Cluster ${id}</span>`;
+                legend.appendChild(item);
+            });
+        }
+    </script>
+
+</body>
+
+</html>

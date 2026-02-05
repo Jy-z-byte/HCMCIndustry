@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>HCMC Industrial Landscape</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    
+    <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
+    
+    <script src="https://unpkg.com/scrollama"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: #0f0c29; /* Deep dark background */
+            background: linear-gradient(to bottom, #0f0c29, #302b63, #24243e);
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        /* Map Container */
+        #map {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            z-index: 0;
+        }
+
+        /* Title Overlay */
+        #header {
+            position: absolute;
+            top: 30px;
+            left: 5%;
+            z-index: 5;
+            pointer-events: none;
+        }
+        #header h1 {
+            font-size: 3rem;
+            margin: 0;
+            background: linear-gradient(90deg, #d946ef, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(217, 70, 239, 0.3);
+        }
+        #header p {
+            font-size: 1rem;
+            color: #a78bfa;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* Story Container */
+        #story {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            pointer-events: none; 
+            padding-top: 30vh;
+            padding-bottom: 20vh;
+        }
+
+        /* Narrative Step Cards */
+        .step {
+            margin-left: 5%;
+            margin-bottom: 80vh; /* Spacing between steps */
+            width: 25%;
+            min-width: 320px;
+            
+            /* Glassmorphism Style */
+            background: rgba(15, 12, 41, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-left: 4px solid #5b21b6; /* Default inactive color */
+            padding: 30px;
+            border-radius: 12px;
+            
+            opacity: 0.2;
+            transform: translateY(20px);
+            transition: all 0.6s ease-out;
+            pointer-events: auto;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Active State Animation */
+        .step.active {
+            opacity: 1;
+            transform: translateY(0);
+            border-left-color: #d946ef; /* Active highlight */
+            box-shadow: 0 0 25px rgba(217, 70, 239, 0.2);
+        }
+
+        h3 {
+            margin-top: 0;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #e879f9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        p {
+            line-height: 1.6;
+            font-size: 0.95rem;
+            color: #e2e8f0;
+            font-weight: 300;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 10px;
+            box-shadow: 0 0 5px currentColor;
+        }
+
+        /* Scrollbar hide */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <p>Spatial Analysis</p>
+    <h1>HCMC Industrial POI</h1>
+</div>
+
+<div id="map"></div>
+
+<div id="story">
+    <div class="step" data-step="1">
+        <h3>Industrial Distribution</h3>
+        <p>An overview of industrial Points of Interest (POIs) in Ho Chi Minh City. Each glowing dot represents a facility, color-coded by its specific industry sector.</p>
+        <p style="font-size:0.8em; color:#94a3b8; border-top:1px solid #333; padding-top:10px; margin-top:10px;">
+            
+        </p>
+    </div>
+    
+    <div class="step" data-step="2">
+        <h3>Agglomeration Hotspots</h3>
+        <p>Using <strong>Kernel Density Estimation (KDE)</strong>, we reveal the high-intensity cores of industrial activity. The glowing white centers indicate the highest concentration of factories.</p>
+    </div>
+    
+    <div class="step" data-step="3">
+        <h3>Grid Density Analysis</h3>
+        <p>The city is tessellated into <strong>500m hexagonal grids</strong>. The intensity of the purple fill corresponds to the number of POIs within each cell, standardizing the complex urban fabric.</p>
+    </div>
+    
+    <div class="step" data-step="4">
+        <h3>04. Functional Mix (Entropy)</h3>
+        <p><strong></strong><br>The height of each column represents the <strong>Shannon Entropy</strong>. Spikes indicate areas with a highly diverse mix of industrial types.</p>
+    </div>
+    
+    <div class="step" data-step="5">
+        <h3>05. Spatial Clustering</h3>
+        <p>Returning to the planar view, we classify regions based on Density and Diversity using a median-split algorithm:</p>
+        
+        <div class="legend-item" style="color:#d946ef">
+            <span class="dot" style="background:#d946ef"></span> <strong>Combined Core (High Density & Diversity)</strong>
+        </div>
+        <div class="legend-item" style="color:#a78bfa">
+            <span class="dot" style="background:#a78bfa"></span> High Density 
+        </div>
+        <div class="legend-item" style="color:#3b82f6">
+            <span class="dot" style="background:#3b82f6"></span> High Diversity
+        </div>
+        <div class="legend-item" style="color:#64748b">
+            <span class="dot" style="background:#64748b"></span> General Industrial
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===============================================
+    // Configuration
+    // ===============================================
+    mapboxgl.accessToken = 'pk.eyJ1IjoiamluZ3lpOCIsImEiOiJjbWt1cXV6OHcwOGp0M25yNG1saHZocnQ2In0.K9aW8VzsVXfR-iaOxVlDVg'; 
+
+    const map = new mapboxgl.Map({
+        container: 'map',
+        style: 'mapbox://styles/mapbox/dark-v11', 
+        center: [106.68, 10.78],
+        zoom: 12,
+        pitch: 0,
+        bearing: 0,
+        antialias: true,
+        projection: 'globe' // Makes transitions smoother at high zoom
+    });
+
+    const scroller = scrollama();
+    let animationFrameId; // For the pulsing animation
+
+    map.on('load', () => {
+        // ------------------------------------------------
+        // 0. Environment Setup: Atmosphere & 3D Buildings
+        // ------------------------------------------------
+        map.setFog({
+            'color': '#241b35', // Lower atmosphere
+            'high-color': '#1a0b2e', // Upper atmosphere
+            'horizon-blend': 0.2,
+            'space-color': '#0f0c29',
+            'star-intensity': 0.5
+        });
+
+        const layers = map.getStyle().layers;
+        const labelLayerId = layers.find(
+            (layer) => layer.type === 'symbol' && layer.layout['text-field']
+        ).id;
+
+        // 3D Buildings (Background Context)
+        map.addLayer(
+            {
+                'id': '3d-buildings',
+                'source': 'composite',
+                'source-layer': 'building',
+                'filter': ['==', 'extrude', 'true'],
+                'type': 'fill-extrusion',
+                'minzoom': 12,
+                'paint': {
+                    'fill-extrusion-color': '#38304c',
+                    'fill-extrusion-height': ['get', 'height'],
+                    'fill-extrusion-base': ['get', 'min_height'],
+                    'fill-extrusion-opacity': 0.2 
+                }
+            },
+            labelLayerId
+        );
+
+        // Brighten Labels
+        map.getStyle().layers.forEach(layer => {
+            if (layer.type === 'symbol') {
+                map.setPaintProperty(layer.id, 'text-color', '#e2e8f0');
+            }
+        });
+
+        // ------------------------------------------------
+        // 1. Load Data Sources
+        // ------------------------------------------------
+        map.addSource('poi-source', { type: 'geojson', data: 'hcmc_industry_v2.geojson' });
+        map.addSource('hex-source', { type: 'geojson', data: 'hcmc_hex_grid.geojson' });
+
+        // ------------------------------------------------
+        // 2. Add Layers
+        // ------------------------------------------------
+
+        // [Layer A1] POI Glow (Halo Effect for Cyberpunk look)
+        map.addLayer({
+            id: 'poi-glow',
+            type: 'circle',
+            source: 'poi-source',
+            paint: {
+                'circle-radius': 8, 
+                'circle-color': [
+                    'match', ['get', 'industry_class'],
+                    'Industrial Zone/Office (KCN & Văn phòng)', '#a855f7',
+                    'General Manufacturing (SX chung)', '#d8b4fe',
+                    '#ffffff' 
+                ],
+                'circle-blur': 1, // High blur to create glow
+                'circle-opacity': 0 
+            }
+        });
+
+        // [Layer A2] POI Core (Sharp Dots)
+        map.addLayer({
+            id: 'poi-points',
+            type: 'circle',
+            source: 'poi-source',
+            paint: {
+                'circle-radius': 3.5,
+                'circle-stroke-width': 0,
+                'circle-color': [
+                    'match', ['get', 'industry_class'],
+                    'Industrial Zone/Office (KCN & Văn phòng)', '#a855f7',
+                    'Construction Materials (Vật liệu xây dựng)', '#94a3b8',
+                    'General Manufacturing (SX chung)', '#d8b4fe',
+                    'Logistics & Warehousing (Kho bãi & Logistics)', '#818cf8',
+                    'Chemicals, Plastics & Rubber (Hóa chất & Nhựa)', '#c084fc',
+                    'Mechanical & Metal (Cơ khí & Kim loại)', '#64748b',
+                    'Textile, Garment & Footwear (Dệt may & Da giày)', '#f472b6',
+                    'Food & Beverage (Thực phẩm & Đồ uống)', '#fb7185',
+                    'Wood, Furniture & Paper (Gỗ, Giấy & Nội thất)', '#c4b5fd',
+                    'Unclassified (Chưa rõ)', '#e2e8f0',
+                    '#ffffff'
+                ],
+                'circle-opacity': 0
+            }
+        });
+
+        // [Layer B] Heatmap
+        map.addLayer({
+            id: 'poi-heatmap',
+            type: 'heatmap',
+            source: 'poi-source',
+            paint: {
+                'heatmap-weight': 1,
+                'heatmap-intensity': 1.2,
+                'heatmap-color': [
+                    'interpolate', ['linear'], ['heatmap-density'],
+                    0, 'rgba(0,0,0,0)',
+                    0.2, '#6b21a8', // Deep Purple
+                    0.5, '#a855f7', // Medium Purple
+                    0.8, '#d8b4fe', // Light Purple
+                    1, '#ffffff'    // Core White
+                ],
+                'heatmap-radius': 25,
+                'heatmap-opacity': 0
+            }
+        });
+
+        // [Layer C] Hexagon Fill
+        map.addLayer({
+            id: 'hex-fill',
+            type: 'fill',
+            source: 'hex-source',
+            paint: {
+                'fill-color': '#fff', // Dynamic later
+                'fill-opacity': 0
+            }
+        });
+
+        // [Layer D] Hexagon Outlines (The "Tron" Grid Line)
+        map.addLayer({
+            id: 'hex-line',
+            type: 'line',
+            source: 'hex-source',
+            paint: {
+                'line-color': '#fff', // Dynamic later
+                'line-width': 1,
+                'line-opacity': 0
+            }
+        });
+
+        // [Layer E] Hexagon 3D Extrusion
+        map.addLayer({
+            id: 'hex-extrusion',
+            type: 'fill-extrusion',
+            source: 'hex-source',
+            paint: {
+                'fill-extrusion-color': [
+                    'interpolate', ['linear'], ['get', 'shannon_entropy'],
+                    0, '#2e1065', 
+                    1.5, '#a855f7',
+                    3, '#ffffff'
+                ],
+                'fill-extrusion-height': [
+                    'interpolate', ['linear'], ['get', 'shannon_entropy'],
+                    0, 0,
+                    2, 5000 
+                ],
+                'fill-extrusion-opacity': 0
+            }
+        });
+
+        // ------------------------------------------------
+        // 3. Animation Logic (The "Pulse")
+        // ------------------------------------------------
+        // This function creates a breathing effect for Step 5
+        function animateClusterPulse() {
+            // Create a sine wave value between 0.3 and 1
+            const t = (Date.now() % 2000) / 2000; 
+            const opacity = 0.3 + 0.7 * Math.abs(Math.sin(t * Math.PI));
+
+            // Only animate the lines for 'Combined' type in step 5
+            // We use 'case' to only affect 'Combined' lines
+            if (map.getLayer('hex-line')) {
+                 map.setPaintProperty('hex-line', 'line-opacity', [
+                    'case',
+                    ['==', ['get', 'cluster_type'], 'Combined'], opacity, // Animate Combined
+                    ['==', ['get', 'cluster_type'], 'High Density'], 0.1, // Static others
+                    ['==', ['get', 'cluster_type'], 'High Mix'], 0.1,
+                    0 // Hide General lines to reduce noise
+                ]);
+                
+                // Also pulse the fill slightly for Combined
+                map.setPaintProperty('hex-fill', 'fill-opacity', [
+                    'case',
+                    ['==', ['get', 'cluster_type'], 'Combined'], 0.6 + 0.2 * Math.sin(t * Math.PI),
+                    0.6 // Others stay static
+                ]);
+            }
+            
+            animationFrameId = requestAnimationFrame(animateClusterPulse);
+        }
+
+        // ------------------------------------------------
+        // 4. Scroll Interaction
+        // ------------------------------------------------
+        scroller
+            .setup({
+                step: '.step',
+                offset: 0.55
+            })
+            .onStepEnter(response => {
+                const step = response.element.dataset.step;
+                
+                // UI Update
+                document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+                response.element.classList.add('active');
+
+                // Cancel animation loop if leaving step 5
+                if (step !== '5' && animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+
+                // SCENE 1: POI Distribution
+                if (step === '1') {
+                    map.flyTo({ pitch: 0, zoom: 11, speed: 0.8 });
+                    
+                    // Show Points & Glow
+                    map.setPaintProperty('poi-points', 'circle-opacity', 0.8);
+                    map.setPaintProperty('poi-glow', 'circle-opacity', 0.5);
+                    
+                    // Hide others
+                    map.setPaintProperty('poi-heatmap', 'heatmap-opacity', 0);
+                    map.setPaintProperty('hex-fill', 'fill-opacity', 0);
+                    map.setPaintProperty('hex-line', 'line-opacity', 0);
+                    map.setPaintProperty('hex-extrusion', 'fill-extrusion-opacity', 0);
+                } 
+                
+                // SCENE 2: Heatmap
+                else if (step === '2') {
+                    map.setPaintProperty('poi-points', 'circle-opacity', 0.1); 
+                    map.setPaintProperty('poi-glow', 'circle-opacity', 0);
+                    map.setPaintProperty('poi-heatmap', 'heatmap-opacity', 0.9);
+                    map.setPaintProperty('hex-fill', 'fill-opacity', 0);
+                    map.setPaintProperty('hex-line', 'line-opacity', 0);
+                } 
+                
+                // SCENE 3: Grid Density
+                else if (step === '3') {
+                    map.flyTo({ pitch: 0, bearing: 0, zoom: 11 });
+                    map.setPaintProperty('poi-heatmap', 'heatmap-opacity', 0);
+                    map.setPaintProperty('poi-points', 'circle-opacity', 0);
+                    map.setPaintProperty('hex-extrusion', 'fill-extrusion-opacity', 0);
+                    
+                    // Show Grids
+                    map.setPaintProperty('hex-fill', 'fill-opacity', 0.7);
+                    map.setPaintProperty('hex-line', 'line-opacity', 0.1); // Subtle grid lines
+                    
+                    // Color by Density
+                    map.setPaintProperty('hex-fill', 'fill-color', [
+                        'interpolate', ['linear'], ['get', 'poi_count'],
+                        0, 'rgba(0,0,0,0)',
+                        1, '#e9d5ff',
+                        20, '#7e22ce',
+                        40, '#3b0764'
+                    ]);
+                    map.setPaintProperty('hex-line', 'line-color', '#d8b4fe');
+                } 
+                
+                // SCENE 4: 3D Entropy
+                else if (step === '4') {
+                    map.setPaintProperty('hex-fill', 'fill-opacity', 0);
+                    map.setPaintProperty('hex-line', 'line-opacity', 0);
+                    map.setPaintProperty('hex-extrusion', 'fill-extrusion-opacity', 0.9);
+                    
+                    map.flyTo({ 
+                        pitch: 60, 
+                        bearing: 35, 
+                        zoom: 12, 
+                        speed: 0.6,
+                        curve: 1
+                    });
+                } 
+                
+                // SCENE 5: Clusters (With Pulse Animation)
+                else if (step === '5') {
+                    map.flyTo({ pitch: 0, bearing: 0, zoom: 11, speed: 1.2 });
+                    
+                    map.setPaintProperty('hex-extrusion', 'fill-extrusion-opacity', 0);
+                    map.setPaintProperty('hex-fill', 'fill-opacity', 0.6);
+                    
+                    // Colors
+                    const colorExpression = [
+                        'match', ['get', 'cluster_type'],
+                        'Combined', '#d946ef',  // Magenta
+                        'High Density', '#a78bfa', // Purple
+                        'High Mix', '#3b82f6',     // Blue
+                        'General', '#64748b',      // Gray
+                        'rgba(0,0,0,0)' 
+                    ];
+                    
+                    map.setPaintProperty('hex-fill', 'fill-color', colorExpression);
+                    
+                    // Set Line color to match fill for clarity, but brighter
+                    map.setPaintProperty('hex-line', 'line-color', [
+                         'match', ['get', 'cluster_type'],
+                        'Combined', '#f5d0fe',  // Very bright magenta outline
+                        'High Density', '#ddd6fe',
+                        'High Mix', '#bfdbfe', 
+                        'rgba(255,255,255,0)'
+                    ]);
+                    
+                    // Start the Pulse Animation loop
+                    animateClusterPulse();
+                }
+            });
+    });
+</script>
+
+</body>
+</html>

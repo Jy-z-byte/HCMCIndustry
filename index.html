@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>HCMC Industrial Landscape: A Data Story</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0f0c29;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* --- SECTION STRUCTURE --- */
+        section {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid #333;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* --- TEXT CONTAINER --- */
+        .text-panel {
+            width: 35%;
+            padding: 40px;
+            box-sizing: border-box;
+            background: #0f0c29;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            z-index: 2;
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* --- IFRAME CONTAINER --- */
+        .viz-panel {
+            width: 65%;
+            height: 100%;
+            position: relative;
+            background: #000;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+
+        /* --- TYPOGRAPHY --- */
+        h2 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            background: linear-gradient(90deg, #d946ef, #00f2ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        h3 {
+            font-size: 1.2rem;
+            color: #a78bfa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        p {
+            line-height: 1.6;
+            color: #cbd5e1;
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+
+        .hint {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            border-left: 3px solid #64748b;
+            padding-left: 10px;
+            margin-top: 20px;
+            font-style: italic;
+        }
+
+        /* --- LAYOUT VARIANTS --- */
+
+        /* Default: Text Left, Viz Right */
+        .layout-left .text-panel {
+            order: 1;
+            border-right: 1px solid #333;
+        }
+
+        .layout-left .viz-panel {
+            order: 2;
+        }
+
+        /* Alternate: Text Right, Viz Left */
+        .layout-right .text-panel {
+            order: 2;
+            border-left: 1px solid #333;
+            box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .layout-right .viz-panel {
+            order: 1;
+        }
+
+        /* Fullscreen Hero for Header */
+        #hero {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            background: radial-gradient(circle at center, #1e1b4b, #0f0c29);
+        }
+
+        #hero h1 {
+            font-size: 5rem;
+            margin: 0;
+            background: linear-gradient(to right, #d946ef, #8b5cf6, #00f2ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #hero p {
+            font-size: 1.5rem;
+            color: #a78bfa;
+            margin-top: 20px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f0c29;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- HERO -->
+    <section id="hero">
+        <h1>HCMC Industrial Landscape</h1>
+        <p>A Comprehensive Space & System Analysis</p>
+        <div style="margin-top:40px; font-size:0.9rem; color:#64748b; animation: bounce 2s infinite;">
+            ↓ SCROLL TO EXPLORE
+        </div>
+    </section>
+
+    <!-- 1. ECONOMIC CONTEXT (index3) -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>01 Context</h3>
+            <h2>Economic Powerhouse</h2>
+            <p>Ho Chi Minh City drives Vietnam's modernization. This dashboard highlights the critical economic
+                indicators including GRDP contribution, FDI attraction, and the dominance of the high-tech sector.</p>
+            <div class="hint">Interact with the charts to check detailed value.</div>
+        </div>
+        <div class="viz-panel">
+            <iframe src="index3.html"></iframe>
+        </div>
+    </section>
+
+    <!-- 2. SANKEY -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>02 Supply Chain</h3>
+            <h2>Flow of Industry</h2>
+            <p>Tracing the intricate web of value creation in Vietnam through Sankey diagram. From upstream raw material
+                sourcing through midstream
+                processing to downstream consumer goods.</p>
+            <p>This diagram reveals the dependencies between supporting industries and major manufacturing hubs.</p>
+        </div>
+        <div class="viz-panel">
+            <iframe src="industry_sankey_intelligence.html"></iframe>
+        </div>
+    </section>
+
+    <!-- 3. TREEMAP -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>02 Supply Chain</h3>
+            <h2>I/O Portfolio</h2>
+            <p>Vietnam's I/O structure is diverse yet specialized. Logistics form the massive
+                foundation, while traditional sectors like chemicals remain significant contributors.</p>
+        </div>
+        <div class="viz-panel">
+            <iframe src="industry_flow_treemap.html"></iframe>
+        </div>
+    </section>
+
+    <!-- 4. SPATIAL CLUSTERING (index1) -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>03 Spatial Analysis</h3>
+            <h2>Industrial Clusters</h2>
+            <p>A deep dive into the spatial distribution of industry. This section explores:</p>
+            <ul>
+                <li><strong>POI Distribution</strong>: Map of industrial POIs</li>
+                <li><strong>Heatmaps</strong>: Density hotpots</li>
+                <li><strong>Grid Analysis</strong>: Standardized density metrics</li>
+                <li><strong>Cluster Typologies</strong>: Classification by diversity and intensity</li>
+            </ul>
+            <div class="hint"><strong>SCROLL inside the map panel</strong> to progress through the specialized spatial
+                narrative steps.</div>
+        </div>
+        <div class="viz-panel">
+            <iframe src="index1.html"></iframe>
+        </div>
+    </section>
+
+    <!-- 5. INDUSTRIAL PARKS (index2) -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>03 Spatial Analysis</h3>
+            <h2>Industrial Parks & Land Use</h2>
+            <p>Analyzing the formal industrial zones that anchor the city's production capacity. View heatmaps through
+                attributes such as occupancy rates,
+                and infrastructures.</p>
+            <div class="hint">Use the map controls to filter by park status and size.</div>
+        </div>
+        <div class="viz-panel">
+            <iframe src="index2_mapbox.html"></iframe>
+        </div>
+    </section>
+
+    <!-- 6. NETWORK GRAVITY (index4) -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>04 Connectivity</h3>
+            <h2>Potential Association Network</h2>
+            <p>
+                This spatial network visualizes the <strong>latent industrial synergy</strong> derived from
+                <strong>Vietnam’s National Input-Output (I/O) data</strong>, which quantifies the
+                supply-chain interdependencies between manufacturing sectors.
+            </p>
+            <p>
+                Rather than representing real-time cargo movements, these <strong>3D Arcs</strong> project
+                a "gravitational field" of economic attraction—mapping the <strong>functional blueprint</strong>
+                of HCMC’s industrial ecosystem where collaboration is most likely to flourish based on
+                spatial proximity.
+            </p>
+            <div class="hint"><strong>SCROLL inside the map panel</strong> to switch between 2D Toplogy and 3D Gravity
+                views.</div>
+        </div>
+        <div class="viz-panel">
+            <iframe src="index4.html"></iframe>
+        </div>
+    </section>
+
+    <!-- 7. COMMUNITIES (index5) -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>05 Organization</h3>
+            <h2>Industrial Communities</h2>
+            <p>Using the Louvain community detection algorithm, we identify distinct industrial neighborhoods that
+                function as cohesive economic units beyond administrative boundaries.</p>
+        </div>
+        <div class="viz-panel">
+            <iframe src="index5.html"></iframe>
+        </div>
+    </section>
+
+    <!-- 8. CHORD DIAGRAM -->
+    <section class="layout-right">
+        <div class="text-panel">
+            <h3>06 Integration</h3>
+            <h2>Inter-Sector Relationships</h2>
+            <p>A view of how different industrial sectors feed into one another in the network build through weighted
+                model, revealing the circularity
+                and integration of the city's economy.</p>
+        </div>
+        <div class="viz-panel">
+            <iframe src="industry_chord_diagram.html"></iframe>
+        </div>
+    </section>
+
+    <footer style="padding: 50px; text-align: center; border-top: 1px solid #333;">
+        <p>© 2026 HCMC Industrial Landscape</p>
+    </footer>
+
+    <style>
+        @keyframes bounce {
+
+            0%,
+            20%,
+            50%,
+            80%,
+            100% {
+                transform: translateY(0);
+            }
+
+            40% {
+                transform: translateY(-10px);
+            }
+
+            60% {
+                transform: translateY(-5px);
+            }
+        }
+    </style>
+</body>
+
+</html>
